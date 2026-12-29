@@ -64,6 +64,7 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 #result .scroll{max-height:240px;overflow:auto}
 .log{font-size:12px;color:var(--mute);margin-top:10px}
 .log li{margin:2px 0}
+.sub,.count,.foot,.box p,#lmNote{display:none}
 </style>
 </head>
 <body>
@@ -96,7 +97,7 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <p>Subí la <b>Comunicación LDP</b> o el <b>reporte de bonificaciones</b> (Excel .xlsx o .xls, o CSV). La página reconoce sola qué archivo es y te muestra el resumen antes de publicar.</p>
 <div class="row"><input type="file" id="fileImp" accept=".xlsx,.xlsm,.xls,.csv,.ods,.txt"><button class="btn pri" id="goImp">Importar archivo</button></div>
 <p style="margin-top:8px">Si es de bonificaciones:</p>
-<div class="row"><label for="bHasta">Vigentes hasta el</label><input type="date" id="bHasta"><span class="mute" style="font-size:12.5px">(se usa si el archivo no trae fecha hasta)</span></div>
+<div class="row"><label for="bHasta">Vigentes hasta el</label><input type="date" id="bHasta"></div>
 <div class="row"><label class="chk" style="padding:4px 8px"><input type="checkbox" id="bQuitar"> Quitar las bonificaciones que no figuran en el archivo</label></div>
 </div>
 <div id="result"></div>
@@ -343,7 +344,7 @@ function writeEstado(b,id,S){b.set(doc(db,'estado','actual'),Object.assign(hdr(S
 async function readEstado(){const a=await getDoc(doc(db,'estado','actual'));if(!a.exists())return null;const h=a.data();const ks=JSON.parse(h.meta).map(m=>m[0]);
  for(let t=0;t<4;t++){const ls=await Promise.all(ks.map(k=>getDoc(doc(db,'estado','lista_'+k))));if(ls.every(x=>x.exists()&&x.data().version===h.version))return {S:fromDocs(h,ls.map(x=>x.data())),version:h.version};await new Promise(r=>setTimeout(r,800))}
  throw new Error('lista incompleta')}
-async function loadRemote(){try{const r=await readEstado();if(r===null){published=false}else{published=true;curVersion=r.version;if(!PENDING){ST=r.S;if(!ST.data[cur])cur=ST.meta[0][0];show()}}ready=true}catch(e){console.warn('No se pudo leer la lista publicada',e);ready=false;const n=$('lmNote');if(n)n.textContent='No se pudo conectar con la base de la lista. Se muestra la última versión guardada en la página; para cargar cambios, recargá cuando tengas conexión.'}setButtons();loadVersions()}
+async function loadRemote(){try{const r=await readEstado();if(r===null){published=false}else{published=true;curVersion=r.version;if(!PENDING){ST=r.S;if(!ST.data[cur])cur=ST.meta[0][0];show()}}ready=true}catch(e){console.warn('No se pudo leer la lista publicada',e);ready=false;showResult('No se pudo conectar con la base de la lista. Se muestra la última versión guardada en la página; para cargar cambios, recargá cuando tengas conexión.',true)}setButtons();loadVersions()}
 async function publish(){if(!PENDING||busy)return;busy=true;setButtons();const btn=$('lmPub');if(btn){btn.disabled=true;btn.textContent='Publicando…'}
  try{const b=writeBatch(db),now=Date.now(),id=newId();
   if(!published&&PREV)writeVersion(b,'base-'+id,PREV,'Lista que estaba publicada antes de la primera carga',now-1);
