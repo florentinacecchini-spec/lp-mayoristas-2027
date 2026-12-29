@@ -106,7 +106,7 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </div>
 </div>
 <div id="result"></div>
-<div class="row" style="margin-top:10px"><button class="btn pri" id="saveHtml">💾 Guardar este archivo actualizado (HTML)</button><span style="font-size:12.5px;color:var(--mute)">Después de importar, guardalo y compartí la copia nueva para que todos vean lo mismo.</span></div>
+<p style="margin-top:10px;font-size:12.5px;color:var(--mute)">Lo que importes acá se ve solo en este navegador. La lista que ven todos se actualiza en esta misma página, con el mismo link.</p>
 <div class="log"><b>Historial de actualizaciones</b><ul id="log"></ul></div>
 </details>
 
@@ -145,7 +145,7 @@ function recalc(r){const M=r[7]*(1-r[9]),N=r[8]*(1-r[9]),P=M*(1-r[10]),Q=N*(1-r[
 
 // ---------- restore saved version ----------
 try{const s=localStorage.getItem(LSKEY);if(s){const L=JSON.parse(s);if(L&&L.savedAt&&(!EMBED.savedAt||L.savedAt>EMBED.savedAt)){ST=L;showBanner()}}}catch(e){}
-function showBanner(){const b=$('banner');b.style.display='block';b.innerHTML='Estás viendo la versión que actualizaste en este navegador ('+dmy(ST.updated)+'). <button class="btn" id="resetLs">Volver a la versión original del archivo</button>';$('resetLs').onclick=()=>{try{localStorage.removeItem(LSKEY)}catch(e){}location.reload()}}
+function showBanner(){const b=$('banner');b.style.display='block';b.innerHTML='Estás viendo la versión que actualizaste en este navegador ('+dmy(ST.updated)+'). <button class="btn" id="resetLs">Volver a la lista publicada</button>';$('resetLs').onclick=()=>{try{localStorage.removeItem(LSKEY)}catch(e){}location.reload()}}
 function persist(){ST.savedAt=Date.now();try{localStorage.setItem(LSKEY,JSON.stringify(ST))}catch(e){}}
 
 // ---------- UI ----------
@@ -262,7 +262,7 @@ $('goLdp').onclick=async()=>{const f=$('fileLdp').files[0];if(!f)return showResu
  catch(e){showResult('No se pudo importar: '+esc(e.message||e),true)}finally{$('goLdp').disabled=false}};
 
 // ---------- save updated HTML ----------
-$('saveHtml').onclick=()=>{const doc=document.documentElement.cloneNode(true);
+if($('saveHtml'))$('saveHtml').onclick=()=>{const doc=document.documentElement.cloneNode(true);
  ['tbody','thead','tabs','log','result','banner','fNeg','fSeg','fLin'].forEach(id=>{const e=doc.querySelector('#'+id);if(e)e.innerHTML=''});
  const rb=doc.querySelector('#result');if(rb)rb.removeAttribute('style');const bn=doc.querySelector('#banner');if(bn)bn.removeAttribute('style');
  doc.removeAttribute('data-theme');const det=doc.querySelector('#impPanel');if(det)det.removeAttribute('open');
