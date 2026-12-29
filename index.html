@@ -219,7 +219,7 @@ async function rebuildXlsx(k,titulo){const z=await JSZip.loadAsync(b64ToBytes(ST
  let w=await z.file('xl/workbook.xml').async('string');if(/<calcPr[^>]*\/>/.test(w)&&!/fullCalcOnLoad/.test(w))w=w.replace(/<calcPr([^>]*)\/>/,'<calcPr$1 fullCalcOnLoad="1"/>');z.file('xl/workbook.xml',w);
  if(titulo&&z.file('xl/sharedStrings.xml')){let s=await z.file('xl/sharedStrings.xml').async('string');s=s.replace(/LISTA DE PRECIOS VIGENCIA [^<]*/,'LISTA DE PRECIOS VIGENCIA '+titulo);z.file('xl/sharedStrings.xml',s)}
  if(z.file('xl/calcChain.xml')){z.remove('xl/calcChain.xml');let ct=await z.file('[Content_Types].xml').async('string');z.file('[Content_Types].xml',ct.replace(/<Override[^>]*calcChain[^>]*\/>/,''));let rl=await z.file('xl/_rels/workbook.xml.rels').async('string');z.file('xl/_rels/workbook.xml.rels',rl.replace(/<Relationship[^>]*calcChain[^>]*\/>/,''))}
- ST.b64[k]=await z.generateAsync({type:'base64'})}
+ ST.b64[k]=await z.generateAsync({type:'base64',compression:'DEFLATE',compressionOptions:{level:6}})}
 
 // ---------- imports ----------
 function showResult(html,err){const r=$('result');r.style.display='block';r.className=err?'err':'';r.innerHTML=html;if(!err&&window.LM){const b=LM.bar();if(b)r.appendChild(b)}}
