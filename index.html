@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Listas de Precios Mayoristas</title>
 <meta name="robots" content="noindex, nofollow">
+<script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--ink:#1c2230;--mute:#667085;--line:#e4e7ec;--acc:#1f4e78;--acc2:#e8f0f8;--ok:#0f7b4b;--okbg:#e6f4ec;--warn:#9a5b00;--warnbg:#fff4e0;--th:#f1f3f6;--onacc:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#11151c;--card:#181d26;--ink:#e6e9ef;--mute:#98a2b3;--line:#2a313d;--acc:#7fb3e6;--acc2:#1b2a3a;--ok:#5fd39a;--okbg:#14301f;--warn:#f0b45a;--warnbg:#33260f;--th:#1f2530;--onacc:#0d1117}}
@@ -90,23 +91,17 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 
 <details class="imp" id="impPanel">
 <summary>Actualizar listas (importar bonificaciones o nueva lista de precios)</summary>
-<div class="impgrid">
 <div class="box">
-<h3>Bonificaciones</h3>
-<p>Subí el <b>reporte de Condiciones Comerciales</b> bajado del sistema (.xlsx). Se actualiza la bonificación de las 3 listas.</p>
-<div class="row"><label for="bHasta">Vigentes hasta el</label><input type="date" id="bHasta"></div>
-<div class="row"><label class="chk" style="padding:4px 8px"><input type="checkbox" id="bQuitar"> Quitar las bonificaciones que no figuran en el reporte</label></div>
-<p>Dejalo sin marcar para conservar bonificaciones especiales y dinámicas que el reporte no muestra.</p>
-<div class="row"><input type="file" id="fileBon" accept=".xlsx"><button class="btn pri" id="goBon">Importar bonificaciones</button></div>
-</div>
-<div class="box">
-<h3>Lista de precios base</h3>
-<p>Subí la <b>Comunicación LDP</b> (.xlsx con hojas M y G). Se actualizan los precios de lista y el B1 nuevo; las bonificaciones se mantienen.</p>
-<div class="row"><input type="file" id="fileLdp" accept=".xlsx"><button class="btn pri" id="goLdp">Importar lista de precios</button></div>
-</div>
+<h3>Cargar un archivo</h3>
+<p>Subí la <b>Comunicación LDP</b> o el <b>reporte de bonificaciones</b> (Excel .xlsx o .xls, o CSV). La página reconoce sola qué archivo es y te muestra el resumen antes de publicar.</p>
+<div class="row"><input type="file" id="fileImp" accept=".xlsx,.xlsm,.xls,.csv,.ods,.txt"><button class="btn pri" id="goImp">Importar archivo</button></div>
+<p style="margin-top:8px">Si es de bonificaciones:</p>
+<div class="row"><label for="bHasta">Vigentes hasta el</label><input type="date" id="bHasta"><span class="mute" style="font-size:12.5px">(se usa si el archivo no trae fecha hasta)</span></div>
+<div class="row"><label class="chk" style="padding:4px 8px"><input type="checkbox" id="bQuitar"> Quitar las bonificaciones que no figuran en el archivo</label></div>
 </div>
 <div id="result"></div>
-<p style="margin-top:10px;font-size:12.5px;color:var(--mute)">Lo que importes acá se ve solo en este navegador. La lista que ven todos se actualiza en esta misma página, con el mismo link.</p>
+<p id="lmNote" style="margin-top:10px;font-size:12.5px;color:var(--mute)">Cuando cargás un archivo, primero ves el resumen de cambios. Al tocar <b>Publicar para todos</b>, la lista cambia para todos en este mismo link. Si algo salió mal, en <b>Cargas publicadas</b> podés volver a una versión anterior.</p>
+<div class="log" id="verBox"></div>
 <div class="log"><b>Historial de actualizaciones</b><ul id="log"></ul></div>
 </details>
 
@@ -144,9 +139,9 @@ const tot=r=>1-(1-r[10])*(1-r[11]);
 function recalc(r){const M=r[7]*(1-r[9]),N=r[8]*(1-r[9]),P=M*(1-r[10]),Q=N*(1-r[10]);r[13]=P*(1-r[11]);r[14]=Q*(1-r[11]);return {M,N,P,Q}}
 
 // ---------- restore saved version ----------
-try{const s=localStorage.getItem(LSKEY);if(s){const L=JSON.parse(s);if(L&&L.savedAt&&(!EMBED.savedAt||L.savedAt>EMBED.savedAt)){ST=L;showBanner()}}}catch(e){}
+try{localStorage.removeItem(LSKEY)}catch(e){}
 function showBanner(){const b=$('banner');b.style.display='block';b.innerHTML='Estás viendo la versión que actualizaste en este navegador ('+dmy(ST.updated)+'). <button class="btn" id="resetLs">Volver a la lista publicada</button>';$('resetLs').onclick=()=>{try{localStorage.removeItem(LSKEY)}catch(e){}location.reload()}}
-function persist(){ST.savedAt=Date.now();try{localStorage.setItem(LSKEY,JSON.stringify(ST))}catch(e){}}
+function persist(){}
 
 // ---------- UI ----------
 function head(){ $('upd').innerHTML='Última actualización: <b>'+dmy(ST.updated)+'</b>';$('sub').textContent='Precios de lista vigentes desde el '+ST.vigPrecios+' · '+ST.notaBonif;
@@ -213,6 +208,13 @@ async function rebuildXlsx(k,titulo){const z=await JSZip.loadAsync(b64ToBytes(ST
   row=setCell(row,'G'+n,r[0]);row=setCell(row,'I'+n,r[6]);row=setCell(row,'J'+n,r[7]);row=setCell(row,'K'+n,r[8]);row=setCell(row,'L'+n,r[9]);row=setCell(row,'O'+n,r[10]);row=setCell(row,'R'+n,r[11]);
   row=r[12]?setCell(row,'S'+n,serial(r[12])):setCell(row,'S'+n,'',true);
   [['M',c.M],['N',c.N],['P',c.P],['Q',c.Q],['T',r[13]],['U',r[14]]].forEach(([col,v])=>row=setCell(row,col+n,v));return row});
+ const nuevos=ST.data[k].filter(r=>r[15]==null);if(nuevos.length){let last=0;x.replace(/<row r="(\d+)"/g,(m,n)=>{last=Math.max(last,+n);return m});
+  const sc=(ref,s,v)=>'<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t>'+String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</t></is></c>';const nc=(ref,s,v)=>'<c r="'+ref+'" s="'+s+'" t="n"><v>'+v+'</v></c>';const fc=(ref,s,fm,v)=>'<c r="'+ref+'" s="'+s+'"><f>'+fm+'</f><v>'+v+'</v></c>';
+  let add='';for(const r of nuevos){const n=++last;r[15]=n;const c=recalc(r);
+   add+='<row r="'+n+'">'+sc('A'+n,6,r[2])+sc('B'+n,6,r[16]||'')+sc('C'+n,6,r[3])+sc('D'+n,6,r[17]||'')+sc('E'+n,6,r[4])+sc('F'+n,6,r[5]==='E'?'Marca Exclusiva':'Marca Compartida')+nc('G'+n,6,r[0])+sc('H'+n,6,r[1])+nc('I'+n,6,r[6])+nc('J'+n,7,r[7])
+    +fc('K'+n,7,'ROUND(J'+n+'/I'+n+',2)',r[8])+nc('L'+n,8,r[9])+fc('M'+n,7,'J'+n+'*(1-L'+n+')',c.M)+fc('N'+n,7,'K'+n+'*(1-L'+n+')',c.N)+nc('O'+n,9,r[10])+fc('P'+n,7,'M'+n+'*(1-O'+n+')',c.P)+fc('Q'+n,7,'N'+n+'*(1-O'+n+')',c.Q)
+    +nc('R'+n,r[11]>0?10:8,r[11])+(r[12]?nc('S'+n,11,serial(r[12])):'<c r="S'+n+'" s="13" t="n"></c>')+fc('T'+n,12,'P'+n+'*(1-R'+n+')',r[13])+fc('U'+n,12,'Q'+n+'*(1-R'+n+')',r[14])+'</row>'}
+  x=x.replace('</sheetData>',add+'</sheetData>').replace(/<autoFilter ref="([A-Z]+\d+):([A-Z]+)\d+"/,'<autoFilter ref="$1:$2'+last+'"').replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"/,'<dimension ref="$1:$2'+last+'"')}
  z.file(p,x);
  let w=await z.file('xl/workbook.xml').async('string');if(/<calcPr[^>]*\/>/.test(w)&&!/fullCalcOnLoad/.test(w))w=w.replace(/<calcPr([^>]*)\/>/,'<calcPr$1 fullCalcOnLoad="1"/>');z.file('xl/workbook.xml',w);
  if(titulo&&z.file('xl/sharedStrings.xml')){let s=await z.file('xl/sharedStrings.xml').async('string');s=s.replace(/LISTA DE PRECIOS VIGENCIA [^<]*/,'LISTA DE PRECIOS VIGENCIA '+titulo);z.file('xl/sharedStrings.xml',s)}
@@ -220,46 +222,96 @@ async function rebuildXlsx(k,titulo){const z=await JSZip.loadAsync(b64ToBytes(ST
  ST.b64[k]=await z.generateAsync({type:'base64'})}
 
 // ---------- imports ----------
-function showResult(html,err){const r=$('result');r.style.display='block';r.className=err?'err':'';r.innerHTML=html}
+function showResult(html,err){const r=$('result');r.style.display='block';r.className=err?'err':'';r.innerHTML=html;if(!err&&window.LM){const b=LM.bar();if(b)r.appendChild(b)}}
 function changeTable(ch){if(!ch.length)return '<div>No hubo cambios.</div>';return '<div class="scroll"><table><tr><th>Código</th><th>Descripción</th><th class="n">Antes</th><th class="n">Ahora</th></tr>'+ch.map(c=>'<tr><td>'+c[0]+'</td><td>'+esc(c[1])+'</td><td class="n">'+c[2]+'</td><td class="n">'+c[3]+'</td></tr>').join('')+'</table></div>'}
-async function finish(texto,titulo){ST.updated=todayISO();ST.log.push({fecha:ST.updated,texto});for(const k of Object.keys(ST.data))await rebuildXlsx(k,titulo);persist();head();render();showBanner()}
+async function finish(texto,titulo){ST.updated=todayISO();ST.log.push({fecha:ST.updated,texto});for(const k of Object.keys(ST.data))await rebuildXlsx(k,titulo);head();render();if(window.LM)LM.pending(texto)}
 $('bHasta').value=(()=>{const d=new Date();const e=new Date(d.getFullYear(),d.getMonth()+1,0);return e.getFullYear()+'-'+String(e.getMonth()+1).padStart(2,'0')+'-'+String(e.getDate()).padStart(2,'0')})();
-$('goBon').onclick=async()=>{const f=$('fileBon').files[0];if(!f)return showResult('Elegí primero el archivo del reporte de condiciones.',true);
- const hasta=$('bHasta').value;if(!hasta)return showResult('Elegí la fecha "vigentes hasta".',true);
- try{$('goBon').disabled=true;showResult('Procesando…');const sheets=await readXlsx(f);let rep=null;
+function toISO(v){if(v==null||v==='')return '';if(Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+ if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Date.UTC(1899,11,30)+v*864e5);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')}
+ const m=String(v).match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
+ const m2=String(v).match(/(\d{4})-(\d{2})-(\d{2})/);return m2?m2[0]:''}
+async function readAny(f){if(window.XLSX){let wb;if(/\.(csv|txt)$/i.test(f.name)){const buf=await f.arrayBuffer();let txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){txt=new TextDecoder('windows-1252').decode(buf)}wb=XLSX.read(txt.replace(/^\uFEFF/,''),{type:'string',raw:true})}else wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+  return wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}).map(r=>r.map(c=>typeof c==='string'?c.trim():c))}))}
+ if(/\.xlsx$|\.xlsm$/i.test(f.name))return readXlsx(f);throw new Error('Para este tipo de archivo la página necesita conexión a internet. Recargá la página y probá de nuevo, o subilo como .xlsx.')}
+$('goImp').onclick=async()=>{if(!(window.LM&&LM.canEdit()))return showResult('Todavía no se pudo conectar con la base de la lista. Esperá unos segundos o recargá la página.',true);if(LM.isPending())return showResult('Primero publicá o descartá los cambios que ya cargaste.',true);
+ const f=$('fileImp').files[0];if(!f)return showResult('Elegí primero el archivo.',true);if(/\.pdf$/i.test(f.name))return showResult('Los PDF no se pueden leer bien como tabla. Subí el mismo archivo en Excel (.xlsx o .xls) o CSV.',true);
+ LM.snap();try{$('goImp').disabled=true;showResult('Procesando…');const sheets=await readAny(f);
+  if(await applyLdp(sheets,f))return;if(await applyBon(sheets,f))return;
+  LM.failed();showResult('No reconocí el archivo. Tiene que ser la Comunicación LDP (con columnas SKU y Precio Lista) o un reporte de bonificaciones (con el código del artículo y la bonificación).',true)}
+ catch(e){LM.failed();showResult('No se pudo importar: '+esc(e.message||e),true)}finally{$('goImp').disabled=false}};
+async function applyBon(sheets,f){
+ const hasta=$('bHasta').value;let rep=null,repH={};
   for(const s of sheets){for(let i=0;i<Math.min(s.rows.length,30);i++){const h=(s.rows[i]||[]).map(up);const ic=h.indexOf('CODIGO');const b1=h.indexOf('B1');if(ic>=0&&b1>=0){const bi=['B1','B2','B3','B4','B5'].map(x=>h.indexOf(x)).filter(x=>x>=0);rep={};
      for(let j=i+1;j<s.rows.length;j++){const r=s.rows[j];if(!r||r[ic]==null||r[ic]==='')continue;const code=String(r[ic]).trim().replace(/\.0+$/,'');let keep=1;bi.forEach(b=>keep*=(1-pctVal(r[b])));rep[code]=Math.round((1-keep)*10000)/10000}break}}if(rep)break}
-  if(!rep)throw new Error('No encontré las columnas CODIGO y B1. ¿Es el reporte de Condiciones Comerciales?');
+  if(!rep){for(const s of sheets){for(let i=0;i<Math.min(s.rows.length,30);i++){const h=(s.rows[i]||[]).map(NRM);
+    const ic=h.findIndex(x=>CODE_NAMES.includes(x));const ib=h.findIndex(x=>x.includes('BONIF')||x==='% DESC'||x==='DESCUENTO');
+    if(ic>=0&&ib>=0){const ih=h.findIndex(x=>x.includes('HASTA'));rep={};
+     for(let j=i+1;j<s.rows.length;j++){const r=s.rows[j];if(!r||r[ic]==null||r[ic]==='')continue;const code=codeP(r[ic]);if(!code)continue;
+      let v=numP(String(r[ib]??'').replace('%',''));if(typeof r[ib]==='number')v=r[ib];if(isNaN(v))continue;v=v>1?v/100:v;rep[code]=Math.round(v*10000)/10000;
+      if(ih>=0){const d=toISO(r[ih]);if(d)repH[code]=d}}break}}if(rep)break}}
+  if(!rep)return false;
   const quitar=$('bQuitar').checked;const ch=[];const seen=new Set();
   for(const k of Object.keys(ST.data))for(const r of ST.data[k]){const code=String(r[0]);const v=rep[code];let nr=r[11],nh=r[12];
-   if(v>0){nr=v;nh=(r[10]>0&&r[12]&&r[12]>hasta)?r[12]:hasta}else if(quitar){nr=0}
+   if(v>0){const hh=repH[code]||hasta;if(!hh)throw new Error('El archivo no trae fecha hasta: elegí la fecha "Vigentes hasta" y volvé a importar.');nr=v;nh=(r[10]>0&&r[12]&&r[12]>hh)?r[12]:hh}else if(quitar){nr=0}
    if(!(nr>0)&&!(r[10]>0))nh='';
    if(nr!==r[11]||nh!==r[12]){if(!seen.has(code)){ch.push([code,r[1],pct(r[11])+(r[12]?' (hasta '+dm(r[12])+')':''),pct(nr)+(nh?' (hasta '+dm(nh)+')':'')]);seen.add(code)}r[11]=nr;r[12]=nh;recalc(r)}}
-  const n=Object.keys(rep).length;ST.notaBonif='Bonificaciones actualizadas el '+dmy(todayISO())+' (hasta '+dmy(hasta)+')';
+  const n=Object.keys(rep).length;const hs=[...new Set(Object.values(repH))].sort();const hmax=hs.length?hs[hs.length-1]:hasta;ST.notaBonif='Bonificaciones actualizadas el '+dmy(todayISO())+(hmax?' (hasta '+dmy(hmax)+')':'');
   await finish('Bonificaciones importadas desde "'+f.name+'": '+ch.length+' artículos cambiaron.',null);
-  showResult('<b>Listo.</b> Se leyeron '+n+' artículos del reporte y cambiaron '+ch.length+' artículos (los cambios aplican a las 3 listas). Ya podés descargar los Excel o guardar el archivo actualizado.'+changeTable(ch))}
- catch(e){showResult('No se pudo importar: '+esc(e.message||e),true)}finally{$('goBon').disabled=false}};
+  const enListas=new Set();for(const k of Object.keys(ST.data))for(const r of ST.data[k])enListas.add(String(r[0]));const fuera=Object.keys(rep).filter(c=>!enListas.has(c));
+  showResult('<b>Archivo reconocido: bonificaciones.</b> Leí '+n+' artículos del archivo y cambiaron '+ch.length+' artículos (los cambios aplican a las 3 listas).'+(fuera.length?'<div style="margin-top:6px">'+fuera.length+' códigos del archivo no están en tus listas y no se usaron: '+esc(fuera.slice(0,40).join(', '))+(fuera.length>40?'…':'')+'</div>':'')+'<div style="margin-top:6px">Resumen de cambios:</div>'+changeTable(ch));return true}
 const MESES=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
-$('goLdp').onclick=async()=>{const f=$('fileLdp').files[0];if(!f)return showResult('Elegí primero el archivo de la comunicación de lista de precios.',true);
- try{$('goLdp').disabled=true;showResult('Procesando…');const sheets=await readXlsx(f);const L={};let vig=null;
-  for(const s of sheets){let hi=-1,h=null;for(let i=0;i<Math.min(s.rows.length,30);i++){const hh=(s.rows[i]||[]).map(up);if(hh.includes('SKU')&&hh.some(x=>x.startsWith('PRECIO LISTA'))){hi=i;h=hh;break}
-    const row=s.rows[i]||[];row.forEach((v,j)=>{if(up(v)==='VIGENCIA:'&&row[j+1])vig=String(row[j+1]).trim()})}
-   if(hi<0)continue;const isku=h.indexOf('SKU'),ibu=h.findIndex(x=>x.startsWith('PRECIO LISTA')&&x.includes('BU')),idp=h.findIndex(x=>x.startsWith('PRECIO LISTA')&&x.includes('DP')),iun=h.findIndex(x=>x.startsWith('UNIDADES')),ib1=h.indexOf('B1 NUEVA');
-   let lista=null;for(let i=0;i<hi;i++){const row=s.rows[i]||[];row.forEach((v,j)=>{if(up(v)==='LISTA:')lista=up(row[j+1])})}lista=lista||up(s.name);
-   const mp={};for(let j=hi+1;j<s.rows.length;j++){const r=s.rows[j];if(!r||typeof r[isku]!=='number')continue;mp[String(Math.round(r[isku]))]={bu:r[ibu],dp:idp>=0?r[idp]:null,u:iun>=0?r[iun]:null,b1:ib1>=0?pctVal(r[ib1]):0}}L[lista]=mp}
-  if(!Object.keys(L).length)throw new Error('No encontré columnas SKU y Precio Lista. ¿Es la comunicación de lista de precios?');
-  const ch=[],falt={};const b1set=new Set(ST.b1ldp||[]);let usados=0;
-  for(const [k,,,,sh] of ST.meta){const mp=L[sh];if(!mp){falt[k]='(el archivo no trae la hoja '+sh+')';continue}usados++;const miss=[];
-   for(const r of ST.data[k]){const code=String(r[0]);const x=mp[code];if(!x){miss.push(code);continue}
-    const oldJ=r[7];r[7]=Math.round(x.bu*100)/100;r[8]=(x.u===r[6]&&typeof x.dp==='number')?x.dp:Math.round(r[7]/r[6]*100+1e-7)/100;
-    if(x.b1>0){r[10]=x.b1;b1set.add(code)}else if(b1set.has(code)){r[10]=0;b1set.delete(code)}
-    recalc(r);if(k===ST.meta[0][0]||sh!==ST.meta[0][4])if(Math.abs(oldJ-r[7])>0.005&&ch.length<400&&!ch.some(c=>c[0]===code&&c[4]===sh))ch.push([code,r[1],'$ '+fmt.format(oldJ),'$ '+fmt.format(r[7]),sh])}
-   if(miss.length)falt[k]=miss.length+' artículos no están en la comunicación (quedan con el precio anterior)'}
-  ST.b1ldp=[...b1set];
-  let titulo=null;if(vig){const m=vig.match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);if(m){ST.vigPrecios=m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+m[3];titulo=m[1].padStart(2,'0')+' DE '+MESES[+m[2]-1]+' '+m[3]}}
-  await finish('Lista de precios importada desde "'+f.name+'"'+(vig?' (vigencia '+ST.vigPrecios+')':'')+'.',titulo);
-  showResult('<b>Listo.</b> Precios actualizados en '+usados+' listas'+(vig?' con vigencia '+ST.vigPrecios:'')+'. Las bonificaciones no se tocaron.'+Object.entries(falt).map(([k,t])=>'<div>'+esc(ST.meta.find(m=>m[0]===k)[1])+': '+t+'</div>').join('')+'<div style="margin-top:6px">Precios que cambiaron (muestra):</div>'+changeTable(ch.map(c=>c.slice(0,4))))}
- catch(e){showResult('No se pudo importar: '+esc(e.message||e),true)}finally{$('goLdp').disabled=false}};
+const NRM=v=>String(v==null?'':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+function numP(v){if(typeof v==='number')return v;if(v==null)return NaN;let s=String(v).replace(/[$\s]/g,'');if(!s)return NaN;if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(',','.');return parseFloat(s)}
+function codeP(v){if(v==null||v==='')return '';if(typeof v==='number')return Number.isFinite(v)?String(Math.round(v)):'';const s=String(v).trim().replace(/\.0+$/,'');return /^\d{4,9}$/.test(s)?s:''}
+const CODE_NAMES=['SKU','CODIGO','COD','COD.','ARTICULO','ITEM','MATERIAL','CODIGO SAP','COD ARTICULO','COD. ARTICULO','CODIGO ARTICULO','CODIGO DE ARTICULO','NRO ARTICULO'];
+function ldpCols(h){const f=p=>h.findIndex(p);const c={code:f(x=>CODE_NAMES.includes(x)),
+ bu:f(x=>x.includes('PRECIO')&&/\bBU\b|BULTO/.test(x)),dp:f(x=>x.includes('PRECIO')&&/\bDP\b|DISPLAY|UNIDAD|UNITARIO/.test(x)),
+ un:f(x=>x.startsWith('UNID')||x==='U X B'||x==='UXB'),b1:f(x=>x==='B1'||x.startsWith('B1 ')),desc:f(x=>x.startsWith('DESCRIP')),
+ neg:f(x=>x==='NEGOCIO'),rub:f(x=>x==='RUBRO'),seg:f(x=>x==='SEGMENTO'),sub:f(x=>x==='SUBRUBRO'),lin:f(x=>x==='LINEA'),mar:f(x=>x==='MARCA'),tipo:f(x=>x.startsWith('TIPO DE CONSUMO')||x==='TIPO CONSUMO')};
+ if(c.bu<0)c.bu=f(x=>x.startsWith('PRECIO LISTA')||x==='PRECIO'||x==='PRECIO DE LISTA');return c}
+async function applyLdp(sheets,f){
+ const L={},info={},bad=[];let vig=null;
+ for(const s of sheets){let hi=-1,h=null,c=null;
+  for(let i=0;i<Math.min(s.rows.length,60);i++){const row=s.rows[i]||[];const hh=row.map(NRM);
+   row.forEach((v,j)=>{if(/^VIGENCIA:?$/.test(NRM(v))){const w=row.slice(j+1).find(x=>x!=null&&x!=='');if(w)vig=w instanceof Date?toISO(w).split('-').reverse().join('.'):String(w).trim()}});
+   const cc=ldpCols(hh);if(cc.code>=0&&cc.bu>=0){hi=i;h=hh;c=cc;break}}
+  if(hi<0)continue;
+  let lista=null;for(let i=0;i<hi;i++){const row=s.rows[i]||[];row.forEach((v,j)=>{if(/^LISTA:?$/.test(NRM(v))){const w=row.slice(j+1).find(x=>x!=null&&x!=='');if(w)lista=NRM(w)}})}
+  if(!lista){const m=h[c.bu].match(/LISTA ([A-Z0-9]+)\b/);if(m&&m[1]!=='BU')lista=m[1]}
+  lista=lista||NRM(s.name);
+  const mp=L[lista]||{};let n=0;
+  for(let j=hi+1;j<s.rows.length;j++){const r=s.rows[j];if(!r)continue;const code=codeP(r[c.code]);if(!code)continue;const bu=numP(r[c.bu]);
+   if(!(bu>0)){bad.push(code+' (hoja '+s.name+')');continue}
+   const g=k=>c[k]>=0&&r[c[k]]!=null?String(r[c[k]]).trim():'';
+   const un=c.un>=0?numP(r[c.un]):NaN,dp=c.dp>=0?numP(r[c.dp]):NaN;
+   mp[code]={bu,dp:dp>0?dp:null,u:un>0?un:null,b1:c.b1>=0?(()=>{const v=numP(String(r[c.b1]??'').replace('%',''));return v>1?v/100:(v>0?v:0)})():0,
+    desc:g('desc'),neg:g('neg'),rub:g('rub'),seg:g('seg'),sub:g('sub'),lin:g('lin'),mar:g('mar'),tipo:g('tipo')};n++}
+  L[lista]=mp;info[lista]=(info[lista]||0)+n}
+ if(!Object.keys(L).length)return false;
+ const ch=[],falt={},alta={};const b1set=new Set(ST.b1ldp||[]);let usados=0;
+ for(const [k,nom,,,sh] of ST.meta){const mp=L[sh];if(!mp){falt[k]='el archivo no trae la lista '+sh+', quedó igual';continue}usados++;const miss=[];const have=new Set();
+  const canalE=(ST.data[k].find(r=>r[5]==='E')||[])[9]??0,canalC=(ST.data[k].find(r=>r[5]==='C')||[])[9]??0.08;
+  for(const r of ST.data[k]){const code=String(r[0]);have.add(code);const x=mp[code];if(!x){miss.push(code);continue}
+   const oldJ=r[7];r[7]=Math.round(x.bu*100)/100;r[8]=(x.u===r[6]&&typeof x.dp==='number')?Math.round(x.dp*100)/100:Math.round(r[7]/r[6]*100+1e-7)/100;
+   if(x.b1>0){r[10]=x.b1;b1set.add(code)}else if(b1set.has(code)){r[10]=0;b1set.delete(code)}
+   recalc(r);if(Math.abs(oldJ-r[7])>0.005&&!ch.some(c=>c[0]===code))ch.push([code,r[1],'$ '+fmt.format(oldJ),'$ '+fmt.format(r[7])])}
+  // artículos nuevos de la LDP (salvo helados)
+  for(const [code,x] of Object.entries(mp)){if(have.has(code))continue;if(NRM(x.neg).startsWith('HELADO')||NRM(x.tipo).startsWith('HELADO')||!x.u)continue;
+   const E=NRM(x.mar).includes('EXCLUSIVA')?'E':'C';const J=Math.round(x.bu*100)/100;
+   const r=[Number(code),x.desc||String(code),x.neg,x.seg,x.lin,E,x.u,J,Math.round(J/x.u*100+1e-7)/100,E==='E'?canalE:canalC,x.b1>0?x.b1:0,0,'',0,0,null,x.rub,x.sub];
+   if(x.b1>0)b1set.add(code);recalc(r);ST.data[k].push(r);(alta[code]=alta[code]||[code,r[1],[]])[2].push(nom)}
+  if(miss.length)falt[k]=miss.length+' artículos de la lista no vienen en el archivo (quedan con el precio anterior)'}
+ if(!usados)return false;
+ ST.b1ldp=[...b1set];
+ let titulo=null;if(vig){const m=String(vig).match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];ST.vigPrecios=m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+y;titulo=m[1].padStart(2,'0')+' DE '+MESES[+m[2]-1]+' '+y}}
+ const altas=Object.values(alta);
+ await finish('Lista de precios importada desde "'+f.name+'"'+(vig?' (vigencia '+ST.vigPrecios+')':'')+(altas.length?', '+altas.length+' artículos nuevos':'')+'.',titulo);
+ const leidos=Object.entries(info).map(([l,n])=>'lista '+esc(l)+': '+n).join(', ');
+ showResult('<b>Archivo reconocido: lista de precios (LDP).</b> Leí '+leidos+' artículos'+(vig?', vigencia '+ST.vigPrecios:'')+'. Las bonificaciones no se tocaron.'
+  +(bad.length?'<div class="err" style="margin-top:6px">'+bad.length+' filas tienen código pero no pude leer el precio: '+esc(bad.slice(0,30).join(', '))+(bad.length>30?'…':'')+'</div>':'')
+  +Object.entries(falt).map(([k,t])=>'<div>'+esc(ST.meta.find(m=>m[0]===k)[1])+': '+t+'</div>').join('')
+  +(altas.length?'<div style="margin-top:6px"><b>'+altas.length+' artículos nuevos agregados:</b></div><div class="scroll"><table><tr><th>Código</th><th>Descripción</th><th>Listas</th></tr>'+altas.map(a=>'<tr><td>'+a[0]+'</td><td>'+esc(a[1])+'</td><td>'+esc(a[2].join(', '))+'</td></tr>').join('')+'</table></div>':'')
+  +'<div style="margin-top:6px">'+ch.length+' artículos cambiaron de precio'+(ch.length?':':'.')+'</div>'+(ch.length?changeTable(ch.slice(0,400)):''));return true}
 
 // ---------- save updated HTML ----------
 if($('saveHtml'))$('saveHtml').onclick=()=>{const doc=document.documentElement.cloneNode(true);
@@ -270,6 +322,52 @@ if($('saveHtml'))$('saveHtml').onclick=()=>{const doc=document.documentElement.c
  const html='<!doctype html>\n'+doc.outerHTML;saveBlob(new Blob([html],{type:'text/html'}),'Listas_precios_mayoristas_'+ST.updated.replace(/-/g,'')+'.html')};
 
 head();initTabs();render();
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getFirestore,doc,getDoc,collection,getDocs,query,orderBy,limit,writeBatch,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const CFG={apiKey:"AIzaSyCdgG0omiMaR0u0M_Z3oQquBqMB9WEBpC4",authDomain:"listas-mayoristas.firebaseapp.com",projectId:"listas-mayoristas",storageBucket:"listas-mayoristas.firebasestorage.app",messagingSenderId:"939312753170",appId:"1:939312753170:web:d263c50b711498e56e86cb"};
+const db=getFirestore(initializeApp(CFG));
+let PREV=null,PENDING=null,published=null,curVersion=null,busy=false,ready=false;
+const ae=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const keys=S=>S.meta.map(m=>m[0]);
+const hdr=S=>({updated:S.updated,vigPrecios:S.vigPrecios,notaBonif:S.notaBonif,log:JSON.stringify(S.log||[]),meta:JSON.stringify(S.meta),b1ldp:S.b1ldp||[]});
+const fromDocs=(h,ls)=>{const S={updated:h.updated,vigPrecios:h.vigPrecios,notaBonif:h.notaBonif,log:JSON.parse(h.log||'[]'),meta:JSON.parse(h.meta),b1ldp:h.b1ldp||[],data:{},b64:{}};S.meta.forEach((m,i)=>{S.data[m[0]]=JSON.parse(ls[i].data);S.b64[m[0]]=ls[i].b64});return S};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const when=ms=>{const d=new Date(ms);return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function show(){head();initTabs();render()}
+function setButtons(){const ok=ready&&!busy;['goImp'].forEach(id=>{const e=$(id);if(e)e.disabled=!ok})}
+function banner(){const b=$('banner');if(PENDING){b.style.display='block';b.innerHTML='Estás viendo cambios cargados <b>sin publicar</b>. Revisalos y tocá <b>Publicar para todos</b> en "Actualizar listas", o descartalos.'}else{b.style.display='none';b.innerHTML=''}}
+function writeVersion(b,id,S,texto,orden){b.set(doc(db,'versiones',id),Object.assign(hdr(S),{texto,orden,at:serverTimestamp()}));keys(S).forEach(k=>b.set(doc(db,'versiones',id,'listas',k),{data:JSON.stringify(S.data[k]),b64:S.b64[k]}))}
+function writeEstado(b,id,S){b.set(doc(db,'estado','actual'),Object.assign(hdr(S),{version:id,at:serverTimestamp()}));keys(S).forEach(k=>b.set(doc(db,'estado','lista_'+k),{data:JSON.stringify(S.data[k]),b64:S.b64[k],version:id}))}
+async function readEstado(){const a=await getDoc(doc(db,'estado','actual'));if(!a.exists())return null;const h=a.data();const ks=JSON.parse(h.meta).map(m=>m[0]);
+ for(let t=0;t<4;t++){const ls=await Promise.all(ks.map(k=>getDoc(doc(db,'estado','lista_'+k))));if(ls.every(x=>x.exists()&&x.data().version===h.version))return {S:fromDocs(h,ls.map(x=>x.data())),version:h.version};await new Promise(r=>setTimeout(r,800))}
+ throw new Error('lista incompleta')}
+async function loadRemote(){try{const r=await readEstado();if(r===null){published=false}else{published=true;curVersion=r.version;if(!PENDING){ST=r.S;if(!ST.data[cur])cur=ST.meta[0][0];show()}}ready=true}catch(e){console.warn('No se pudo leer la lista publicada',e);ready=false;const n=$('lmNote');if(n)n.textContent='No se pudo conectar con la base de la lista. Se muestra la última versión guardada en la página; para cargar cambios, recargá cuando tengas conexión.'}setButtons();loadVersions()}
+async function publish(){if(!PENDING||busy)return;busy=true;setButtons();const btn=$('lmPub');if(btn){btn.disabled=true;btn.textContent='Publicando…'}
+ try{const b=writeBatch(db),now=Date.now(),id=newId();
+  if(!published&&PREV)writeVersion(b,'base-'+id,PREV,'Lista que estaba publicada antes de la primera carga',now-1);
+  writeVersion(b,id,ST,PENDING.texto,now);writeEstado(b,id,ST);await b.commit();
+  published=true;curVersion=id;PENDING=null;PREV=null;banner();showResult('<b>Publicado.</b> La lista nueva ya la ven todos en este mismo link.');loadVersions()}
+ catch(e){console.error(e);showResult('No se pudo publicar ('+ae(e.code||e.message||e)+'). Los cambios siguen cargados; probá de nuevo.',true);const r=$('result'),bb=LM.bar();if(r&&bb)r.appendChild(bb)}
+ finally{busy=false;setButtons()}}
+function discard(){if(!PENDING)return;ST=PREV;PREV=null;PENDING=null;if(!ST.data[cur])cur=ST.meta[0][0];show();banner();showResult('Descartado. La lista quedó como estaba.')}
+async function revert(id,label){if(busy||PENDING)return;if(!confirm('¿Volver a publicar la lista de la carga del '+label+'? Todos van a ver esa versión.'))return;
+ busy=true;setButtons();try{const v=await getDoc(doc(db,'versiones',id));const h=v.data();const ks=JSON.parse(h.meta).map(m=>m[0]);const ls=await Promise.all(ks.map(k=>getDoc(doc(db,'versiones',id,'listas',k))));
+  const S=fromDocs(h,ls.map(x=>x.data()));const b=writeBatch(db),nid=newId();writeVersion(b,nid,S,'Se volvió a la versión del '+label,Date.now());writeEstado(b,nid,S);await b.commit();
+  curVersion=nid;ST=S;if(!ST.data[cur])cur=ST.meta[0][0];show();showResult('<b>Listo.</b> Todos ven otra vez la versión del '+label+'.');loadVersions()}
+ catch(e){console.error(e);showResult('No se pudo volver a esa versión ('+ae(e.code||e.message||e)+').',true)}finally{busy=false;setButtons()}}
+async function loadVersions(){const box=$('verBox');if(!box)return;
+ try{const qs=await getDocs(query(collection(db,'versiones'),orderBy('orden','desc'),limit(15)));
+  if(qs.empty){box.innerHTML='';return}
+  box.innerHTML='<b>Cargas publicadas</b><ul>'+qs.docs.map(d=>{const v=d.data();const lab=when(v.orden);return '<li>'+lab+' — '+ae(v.texto)+' '+(d.id===curVersion?'<i>(es la que se ve ahora)</i>':'<button class="btn lmRev" data-id="'+ae(d.id)+'" data-lab="'+ae(lab)+'">Volver a esta</button>')+'</li>'}).join('')+'</ul>';
+  box.querySelectorAll('.lmRev').forEach(b=>b.onclick=()=>revert(b.dataset.id,b.dataset.lab))}
+ catch(e){console.warn(e)}}
+window.LM={canEdit:()=>ready&&!busy,isPending:()=>!!PENDING,snap(){PREV=structuredClone(ST)},
+ failed(){if(PREV&&!PENDING){ST=PREV;PREV=null;show()}},pending(t){PENDING={texto:t};banner()},
+ bar(){if(!PENDING)return null;const d=document.createElement('div');d.className='row';d.style.marginTop='10px';d.innerHTML='<span>Revisá el resumen. Todavía <b>no se publicó</b>.</span> <button class="btn pri" id="lmPub">Publicar para todos</button> <button class="btn" id="lmDis">Descartar</button>';d.querySelector('#lmPub').onclick=publish;d.querySelector('#lmDis').onclick=discard;return d}};
+window.addEventListener('beforeunload',e=>{if(PENDING){e.preventDefault();e.returnValue=''}});
+setButtons();loadRemote();
 </script>
 </body>
 </html>
