@@ -169,7 +169,6 @@ function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.crea
 const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const fname=k=>{const m=ST.meta.find(x=>x[0]===k);return ST.updated.replace(/-/g,'')+'_'+m[3].replace(/^\d{8}_/,'')};
 $('dlFull').onclick=()=>saveBlob(new Blob([b64ToBytes(ST.b64[cur])],{type:XMIME}),fname(cur));
-function colL(i){let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
 async function filteredXlsx(template, selected) {
  const zip=await JSZip.loadAsync(template,{base64:true});
  const sheetPath='xl/worksheets/sheet1.xml';
