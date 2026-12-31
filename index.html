@@ -20,7 +20,6 @@ header,main{max-width:1400px;margin:auto;padding:0 16px}
 header{padding-top:18px}
 h1{margin:0 0 6px;font-size:20px}
 .upd{display:inline-block;background:var(--okbg);color:var(--ok);border-radius:6px;padding:2px 8px;font-size:12px;margin-bottom:4px}
-.sub{color:var(--mute);font-size:13px}
 .banner{display:none;margin:10px 0 0;background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:13px}
 .banner button{margin-left:8px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
@@ -68,7 +67,7 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 #result .scroll{max-height:240px;overflow:auto}
 .log{font-size:12px;color:var(--mute);margin-top:10px}
 .log li{margin:2px 0}
-.sub,.count,.foot,.box p,#lmNote{display:none}
+.count,.foot,.box p,#lmNote{display:none}
 </style>
 </head>
 <body>
@@ -76,7 +75,6 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <button class="themebtn" id="theme" title="Cambiar tema">◐</button>
 <h1>Listas de precios mayoristas</h1>
 <div class="upd" id="upd"></div>
-<div class="sub" id="sub"></div>
 <div class="banner" id="banner"></div>
 </header>
 <main>
@@ -150,7 +148,7 @@ function showBanner(){const b=$('banner');b.style.display='block';b.innerHTML='E
 function persist(){}
 
 // ---------- UI ----------
-function head(){ $('upd').innerHTML='Última actualización: <b>'+dmy(ST.updated)+'</b>';$('sub').textContent='Precios de lista vigentes desde el '+ST.vigPrecios+' · '+ST.notaBonif;
+function head(){ $('upd').innerHTML='Última actualización: <b>'+dmy(ST.updated)+'</b>';
  $('log').innerHTML=ST.log.slice().reverse().map(l=>'<li>'+dmy(l.fecha)+' — '+l.texto+'</li>').join('')}
 const G126=['G126','Lista G 20%','Canal 20% en marca exclusiva · 12,6% en marca compartida','Lista_G20_C12-6.xlsx'];
 const fechaArgentina=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'});
