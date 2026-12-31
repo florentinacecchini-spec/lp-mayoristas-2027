@@ -151,9 +151,19 @@ function persist(){}
 // ---------- UI ----------
 function head(){ $('upd').innerHTML='Última actualización: <b>'+dmy(ST.updated)+'</b>';$('sub').textContent='Precios de lista vigentes desde el '+ST.vigPrecios+' · '+ST.notaBonif;
  $('log').innerHTML=ST.log.slice().reverse().map(l=>'<li>'+dmy(l.fecha)+' — '+l.texto+'</li>').join('')}
+const G126=['G126','Lista G 20%','Canal 20% en marca exclusiva · 12,6% en marca compartida','Lista_G20_C12-6.xlsx'];
+function filasLista(k){
+ if(k!==G126[0])return ST.data[k];
+ return ST.data.G20.map(base=>{
+  const r=base.slice();
+  r[9]=r[5]==='E'?0.20:0.126;
+  recalc(r);
+  return r;
+ });
+}
 function initTabs(){
  $('tabs').innerHTML='';
- ST.meta.forEach(([k,n,canal])=>{
+ (ST.data.G20?[...ST.meta,G126]:ST.meta).forEach(([k,n,canal])=>{
   const b=document.createElement('button');
   b.className='tab'+(k===cur?' on':'');
   const tasas=canal?.match(/([\d.,]+%) en marca exclusiva\s*·\s*([\d.,]+%) en marca compartida/i);
@@ -163,16 +173,16 @@ function initTabs(){
  });
 }
 function opts(sel,vals,label){const v=sel.value;sel.innerHTML='<option value="">'+label+'</option>'+[...new Set(vals)].sort((a,b)=>String(a).localeCompare(String(b),'es')).map(x=>'<option>'+x+'</option>').join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
-function refreshOpts(){const all=ST.data[cur],n=$('fNeg').value;opts($('fNeg'),all.map(r=>r[2]),'Todos los negocios');const s=$('fSeg');opts(s,all.filter(r=>!n||r[2]===n).map(r=>r[3]),'Todos los segmentos');opts($('fLin'),all.filter(r=>(!n||r[2]===n)&&(!s.value||r[3]===s.value)).map(r=>r[4]),'Todas las líneas')}
+function refreshOpts(){const all=filasLista(cur),n=$('fNeg').value;opts($('fNeg'),all.map(r=>r[2]),'Todos los negocios');const s=$('fSeg');opts(s,all.filter(r=>!n||r[2]===n).map(r=>r[3]),'Todos los segmentos');opts($('fLin'),all.filter(r=>(!n||r[2]===n)&&(!s.value||r[3]===s.value)).map(r=>r[4]),'Todas las líneas')}
 function filtered(){const q=$('q').value.trim().toLowerCase(),n=$('fNeg').value,s=$('fSeg').value,l=$('fLin').value,m=$('fMar').value,b=$('fBon').checked;
- let out=ST.data[cur].filter(r=>(!q||String(r[0]).includes(q)||r[1].toLowerCase().includes(q))&&(!n||r[2]===n)&&(!s||r[3]===s)&&(!l||r[4]===l)&&(!m||r[5]===m)&&(!b||tot(r)>0));
+ let out=filasLista(cur).filter(r=>(!q||String(r[0]).includes(q)||r[1].toLowerCase().includes(q))&&(!n||r[2]===n)&&(!s||r[3]===s)&&(!l||r[4]===l)&&(!m||r[5]===m)&&(!b||tot(r)>0));
  if(sortK!==null){const c=COLS[sortK];out=out.slice().sort((a,b)=>{const x=c[1]<0?tot(a):a[c[1]],y=c[1]<0?tot(b):b[c[1]];return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'es'))*sortDir})}
  return out}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function render(){refreshOpts();const m=ST.meta.find(x=>x[0]===cur);$('clients').innerHTML='<b>'+esc(m[1])+'</b> · '+esc(m[2]);
+function render(){refreshOpts();const m=cur===G126[0]?G126:ST.meta.find(x=>x[0]===cur);$('clients').innerHTML='<b>'+esc(m[1])+'</b> · '+esc(m[2]);
  $('thead').innerHTML='<tr>'+COLS.map((c,i)=>'<th class="'+(c[2]?'n':'')+'" data-i="'+i+'">'+c[0]+(sortK===i?(sortDir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr>';
  document.querySelectorAll('#thead th').forEach(th=>th.onclick=()=>{const i=+th.dataset.i;if(sortK===i)sortDir=-sortDir;else{sortK=i;sortDir=1}render()});
- const f=filtered();$('count').textContent=f.length+' de '+ST.data[cur].length+' artículos';
+ const f=filtered();$('count').textContent=f.length+' de '+filasLista(cur).length+' artículos';
  $('tbody').innerHTML=f.map(r=>'<tr><td>'+r[0]+'</td><td class="desc">'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td><span class="pill p'+r[5]+'">'+(r[5]==='E'?'Exclusiva':'Compartida')+'</span></td><td class="n">'+r[6]+'</td><td class="n">$ '+fmt.format(r[7])+'</td><td class="n">'+pct(r[9])+'</td><td class="n">'+pct(r[10])+'</td><td class="n">'+pct(r[11])+'</td><td class="n dto">'+pct(tot(r))+'</td><td>'+(r[12]?'<span class="hasta">'+dm(r[12])+'</span>':'')+'</td><td class="n fact">$ '+fmt.format(r[13])+'</td><td class="n">$ '+fmt.format(r[14])+'</td></tr>').join('')}
 ['q','fNeg','fSeg','fLin','fMar','fBon'].forEach(id=>$(id).addEventListener(id==='q'?'input':'change',render));
 $('theme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark'};
@@ -181,8 +191,18 @@ $('theme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.th
 function b64ToBytes(b){const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const fname=k=>{const m=ST.meta.find(x=>x[0]===k);return ST.updated.replace(/-/g,'')+'_'+m[3].replace(/^\d{8}_/,'')};
-$('dlFull').onclick=()=>saveBlob(new Blob([b64ToBytes(ST.b64[cur])],{type:XMIME}),fname(cur));
+const fname=k=>{const m=k===G126[0]?G126:ST.meta.find(x=>x[0]===k);return ST.updated.replace(/-/g,'')+'_'+m[3].replace(/^\d{8}_/,'')};
+async function libroLista(k){
+ if(k!==G126[0])return ST.b64[k];
+ const estado={data:{[k]:filasLista(k)},b64:{[k]:ST.b64.G20}};
+ await rebuildXlsx(k,null,estado);
+ return estado.b64[k];
+}
+$('dlFull').onclick=async()=>{
+ const k=cur,name=fname(k);
+ try{saveBlob(new Blob([b64ToBytes(await libroLista(k))],{type:XMIME}),name)}
+ catch(error){console.error(error);alert('No se pudo generar el Excel. Volvé a intentar.')}
+};
 async function filteredXlsx(template, selected) {
  const zip=await JSZip.loadAsync(template,{base64:true});
  const sheetPath='xl/worksheets/sheet1.xml';
@@ -212,7 +232,7 @@ $('dlFilt').onclick=async()=>{
  const button=$('dlFilt'), key=cur, selected=filtered(), name=fname(key).replace(/\.xlsx$/i,'_filtrado.xlsx');
  button.disabled=true;
  try{
-  const zip=await filteredXlsx(ST.b64[key],selected);
+  const zip=await filteredXlsx(await libroLista(key),selected);
   saveBlob(await zip.generateAsync({type:'blob',mimeType:XMIME,compression:'DEFLATE'}),name);
  }catch(error){
   console.error(error);
@@ -241,7 +261,7 @@ function pctVal(v){if(v===null||v===undefined||v==='')return 0;if(typeof v==='st
 function setCell(row,ref,val,empty){const re=new RegExp('<c r="'+ref+'"((?:\\s[^>]*?)?)(?:/>|>([\\s\\S]*?)</c>)');const m=row.match(re);if(!m)return row;let attrs=m[1]||'';const inner=m[2]||'';const f=inner.match(/^(<f[^>]*?\/>|<f[^>]*>[\s\S]*?<\/f>)/);const fp=f?f[1]:'';if(!fp)attrs=attrs.replace(/\s+t="[^"]*"/,'');
  const out=(empty&&!fp)?'<c r="'+ref+'"'+attrs+'/>':'<c r="'+ref+'"'+attrs+'>'+fp+'<v>'+val+'</v></c>';return row.replace(m[0],out)}
 const serial=iso=>{const [y,m,d]=iso.split('-').map(Number);return Math.round((Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/864e5)};
-async function rebuildXlsx(k,titulo){const z=await JSZip.loadAsync(b64ToBytes(ST.b64[k]));const p='xl/worksheets/sheet1.xml';let x=await z.file(p).async('string');
+async function rebuildXlsx(k,titulo,estado=ST){const ST=estado;const z=await JSZip.loadAsync(b64ToBytes(ST.b64[k]));const p='xl/worksheets/sheet1.xml';let x=await z.file(p).async('string');
  const byRow={};ST.data[k].forEach(r=>byRow[r[15]]=r);
  x=x.replace(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g,(row,n)=>{const r=byRow[n];if(!r)return row;const c=recalc(r);
   row=setCell(row,'G'+n,r[0]);row=setCell(row,'I'+n,r[6]);row=setCell(row,'J'+n,r[7]);row=setCell(row,'K'+n,r[8]);row=setCell(row,'L'+n,r[9]);row=setCell(row,'O'+n,r[10]);row=setCell(row,'R'+n,r[11]);
