@@ -81,7 +81,7 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 <div class="tabs" id="tabs"></div>
 <div class="banner" id="avisoVencidas" role="status" style="margin:0 0 10px"></div>
 <div class="info"><div id="clients"></div>
-<div class="btns"><button class="btn" id="dlFull">⬇ Lista completa (Excel con formato)</button><button class="btn" id="dlFilt">⬇ Lo filtrado (Excel)</button></div></div>
+<div class="btns"><button class="btn" id="dlFull">⬇ Lista completa (Excel con formato)</button><button class="btn" id="dlFilt">⬇ Lo filtrado (Excel)</button><a class="btn" id="dlPedido" href="./nota-de-pedido-m.xlsx" download style="text-decoration:none">⬇ Descargar nota de pedido</a></div></div>
 <div class="filters">
 <input id="q" placeholder="Buscar por código o descripción…">
 <select id="fNeg"></select>
@@ -191,7 +191,8 @@ function filtered(hoy=fechaBonif()){const q=$('q').value.trim().toLowerCase(),n=
  return out}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function render(){
- const hoy=fechaBonif();fechaRender=hoy;
+  const hoy=fechaBonif();fechaRender=hoy;
+ $('dlPedido').href=cur==='M'?'./nota-de-pedido-m.xlsx':'./nota-de-pedido-g.xlsx';
  const vencidas=filasBase(cur).filter(r=>bonifVencida(r,hoy)).length;
  const aviso=$('avisoVencidas');
  aviso.textContent=vencidas===1?'Venció la bonificación de 1 artículo. El precio de factura ya está actualizado.':vencidas+' artículos tienen bonificaciones vencidas. Los precios de factura ya están actualizados.';
