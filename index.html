@@ -81,6 +81,7 @@ details.imp summary{cursor:pointer;font-weight:700;color:var(--acc)}
 </header>
 <main>
 <div class="tabs" id="tabs"></div>
+<div class="banner" id="avisoVencidas" role="status" style="margin:0 0 10px"></div>
 <div class="info"><div id="clients"></div>
 <div class="btns"><button class="btn" id="dlFull">⬇ Lista completa (Excel con formato)</button><button class="btn" id="dlFilt">⬇ Lo filtrado (Excel)</button></div></div>
 <div class="filters">
@@ -152,7 +153,19 @@ function persist(){}
 function head(){ $('upd').innerHTML='Última actualización: <b>'+dmy(ST.updated)+'</b>';$('sub').textContent='Precios de lista vigentes desde el '+ST.vigPrecios+' · '+ST.notaBonif;
  $('log').innerHTML=ST.log.slice().reverse().map(l=>'<li>'+dmy(l.fecha)+' — '+l.texto+'</li>').join('')}
 const G126=['G126','Lista G 20%','Canal 20% en marca exclusiva · 12,6% en marca compartida','Lista_G20_C12-6.xlsx'];
-function filasLista(k){
+const fechaArgentina=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'});
+const fechaBonif=()=>fechaArgentina.format(new Date());
+let fechaRender;
+const bonifVencida=(r,hoy)=>r[11]>0&&/^\d{4}-\d{2}-\d{2}$/.test(r[12])&&r[12]<hoy;
+function filasLista(k,hoy=fechaBonif()){
+ return filasBase(k).map(base=>{
+  if(!bonifVencida(base,hoy))return base;
+  const r=base.slice();
+  r[11]=0;r[12]='';recalc(r);
+  return r;
+ });
+}
+function filasBase(k){
  if(k!==G126[0])return ST.data[k];
  return ST.data.G20.map(base=>{
   const r=base.slice();
@@ -173,16 +186,22 @@ function initTabs(){
  });
 }
 function opts(sel,vals,label){const v=sel.value;sel.innerHTML='<option value="">'+label+'</option>'+[...new Set(vals)].sort((a,b)=>String(a).localeCompare(String(b),'es')).map(x=>'<option>'+x+'</option>').join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
-function refreshOpts(){const all=filasLista(cur),n=$('fNeg').value;opts($('fNeg'),all.map(r=>r[2]),'Todos los negocios');const s=$('fSeg');opts(s,all.filter(r=>!n||r[2]===n).map(r=>r[3]),'Todos los segmentos');opts($('fLin'),all.filter(r=>(!n||r[2]===n)&&(!s.value||r[3]===s.value)).map(r=>r[4]),'Todas las líneas')}
-function filtered(){const q=$('q').value.trim().toLowerCase(),n=$('fNeg').value,s=$('fSeg').value,l=$('fLin').value,m=$('fMar').value,b=$('fBon').checked;
- let out=filasLista(cur).filter(r=>(!q||String(r[0]).includes(q)||r[1].toLowerCase().includes(q))&&(!n||r[2]===n)&&(!s||r[3]===s)&&(!l||r[4]===l)&&(!m||r[5]===m)&&(!b||tot(r)>0));
+function refreshOpts(){const all=filasBase(cur),n=$('fNeg').value;opts($('fNeg'),all.map(r=>r[2]),'Todos los negocios');const s=$('fSeg');opts(s,all.filter(r=>!n||r[2]===n).map(r=>r[3]),'Todos los segmentos');opts($('fLin'),all.filter(r=>(!n||r[2]===n)&&(!s.value||r[3]===s.value)).map(r=>r[4]),'Todas las líneas')}
+function filtered(hoy=fechaBonif()){const q=$('q').value.trim().toLowerCase(),n=$('fNeg').value,s=$('fSeg').value,l=$('fLin').value,m=$('fMar').value,b=$('fBon').checked;
+ let out=filasLista(cur,hoy).filter(r=>(!q||String(r[0]).includes(q)||r[1].toLowerCase().includes(q))&&(!n||r[2]===n)&&(!s||r[3]===s)&&(!l||r[4]===l)&&(!m||r[5]===m)&&(!b||tot(r)>0));
  if(sortK!==null){const c=COLS[sortK];out=out.slice().sort((a,b)=>{const x=c[1]<0?tot(a):a[c[1]],y=c[1]<0?tot(b):b[c[1]];return (typeof x==='number'?x-y:String(x).localeCompare(String(y),'es'))*sortDir})}
  return out}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function render(){refreshOpts();const m=cur===G126[0]?G126:ST.meta.find(x=>x[0]===cur);$('clients').innerHTML='<b>'+esc(m[1])+'</b> · '+esc(m[2]);
+function render(){
+ const hoy=fechaBonif();fechaRender=hoy;
+ const vencidas=filasBase(cur).filter(r=>bonifVencida(r,hoy)).length;
+ const aviso=$('avisoVencidas');
+ aviso.textContent=vencidas===1?'Venció la bonificación de 1 artículo. El precio de factura ya está actualizado.':vencidas+' artículos tienen bonificaciones vencidas. Los precios de factura ya están actualizados.';
+ aviso.style.display=vencidas?'block':'none';
+ refreshOpts();const m=cur===G126[0]?G126:ST.meta.find(x=>x[0]===cur);$('clients').innerHTML='<b>'+esc(m[1])+'</b> · '+esc(m[2]);
  $('thead').innerHTML='<tr>'+COLS.map((c,i)=>'<th class="'+(c[2]?'n':'')+'" data-i="'+i+'">'+c[0]+(sortK===i?(sortDir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr>';
  document.querySelectorAll('#thead th').forEach(th=>th.onclick=()=>{const i=+th.dataset.i;if(sortK===i)sortDir=-sortDir;else{sortK=i;sortDir=1}render()});
- const f=filtered();$('count').textContent=f.length+' de '+filasLista(cur).length+' artículos';
+ const f=filtered(hoy);$('count').textContent=f.length+' de '+filasBase(cur).length+' artículos';
  $('tbody').innerHTML=f.map(r=>'<tr><td>'+r[0]+'</td><td class="desc">'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td><span class="pill p'+r[5]+'">'+(r[5]==='E'?'Exclusiva':'Compartida')+'</span></td><td class="n">'+r[6]+'</td><td class="n">$ '+fmt.format(r[7])+'</td><td class="n">'+pct(r[9])+'</td><td class="n">'+pct(r[10])+'</td><td class="n">'+pct(r[11])+'</td><td class="n dto">'+pct(tot(r))+'</td><td>'+(r[12]?'<span class="hasta">'+dm(r[12])+'</span>':'')+'</td><td class="n fact">$ '+fmt.format(r[13])+'</td><td class="n">$ '+fmt.format(r[14])+'</td></tr>').join('')}
 ['q','fNeg','fSeg','fLin','fMar','fBon'].forEach(id=>$(id).addEventListener(id==='q'?'input':'change',render));
 $('theme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark'};
@@ -192,9 +211,9 @@ function b64ToBytes(b){const bin=atob(b);const u=new Uint8Array(bin.length);for(
 function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 const XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const fname=k=>{const m=k===G126[0]?G126:ST.meta.find(x=>x[0]===k);return ST.updated.replace(/-/g,'')+'_'+m[3].replace(/^\d{8}_/,'')};
-async function libroLista(k){
- if(k!==G126[0])return ST.b64[k];
- const estado={data:{[k]:filasLista(k)},b64:{[k]:ST.b64.G20}};
+async function libroLista(k,hoy=fechaBonif()){
+ if(k!==G126[0]&&!filasBase(k).some(r=>bonifVencida(r,hoy)))return ST.b64[k];
+ const estado={data:{[k]:filasLista(k,hoy)},b64:{[k]:ST.b64[k===G126[0]?'G20':k]}};
  await rebuildXlsx(k,null,estado);
  return estado.b64[k];
 }
@@ -229,10 +248,10 @@ async function filteredXlsx(template, selected) {
  return zip;
 }
 $('dlFilt').onclick=async()=>{
- const button=$('dlFilt'), key=cur, selected=filtered(), name=fname(key).replace(/\.xlsx$/i,'_filtrado.xlsx');
+ const button=$('dlFilt'), key=cur, hoy=fechaBonif(), selected=filtered(hoy), name=fname(key).replace(/\.xlsx$/i,'_filtrado.xlsx');
  button.disabled=true;
  try{
-  const zip=await filteredXlsx(await libroLista(key),selected);
+  const zip=await filteredXlsx(await libroLista(key,hoy),selected);
   saveBlob(await zip.generateAsync({type:'blob',mimeType:XMIME,compression:'DEFLATE'}),name);
  }catch(error){
   console.error(error);
@@ -381,6 +400,9 @@ if($('saveHtml'))$('saveHtml').onclick=()=>{const doc=document.documentElement.c
  const html='<!doctype html>\n'+doc.outerHTML;saveBlob(new Blob([html],{type:'text/html'}),'Listas_precios_mayoristas_'+ST.updated.replace(/-/g,'')+'.html')};
 
 head();initTabs();render();
+function revisarCambioDeDia(){if(fechaRender!==fechaBonif())render()}
+setInterval(revisarCambioDeDia,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisarCambioDeDia()});
 </script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
