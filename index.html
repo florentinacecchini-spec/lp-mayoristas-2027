@@ -151,7 +151,17 @@ function persist(){}
 // ---------- UI ----------
 function head(){ $('upd').innerHTML='Última actualización: <b>'+dmy(ST.updated)+'</b>';$('sub').textContent='Precios de lista vigentes desde el '+ST.vigPrecios+' · '+ST.notaBonif;
  $('log').innerHTML=ST.log.slice().reverse().map(l=>'<li>'+dmy(l.fecha)+' — '+l.texto+'</li>').join('')}
-function initTabs(){$('tabs').innerHTML='';ST.meta.forEach(([k,n])=>{const b=document.createElement('button');b.className='tab'+(k===cur?' on':'');b.textContent=n;b.onclick=()=>{cur=k;document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');render()};$('tabs').appendChild(b)})}
+function initTabs(){
+ $('tabs').innerHTML='';
+ ST.meta.forEach(([k,n,canal])=>{
+  const b=document.createElement('button');
+  b.className='tab'+(k===cur?' on':'');
+  const tasas=canal?.match(/([\d.,]+%) en marca exclusiva\s*·\s*([\d.,]+%) en marca compartida/i);
+  b.textContent=tasas?n.replace(/\s+[\d.,]+%$/,'')+' · '+tasas[1]+' Exclusiva · '+tasas[2]+' Compartida':n;
+  b.onclick=()=>{cur=k;document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));b.classList.add('on');render()};
+  $('tabs').appendChild(b);
+ });
+}
 function opts(sel,vals,label){const v=sel.value;sel.innerHTML='<option value="">'+label+'</option>'+[...new Set(vals)].sort((a,b)=>String(a).localeCompare(String(b),'es')).map(x=>'<option>'+x+'</option>').join('');if([...sel.options].some(o=>o.value===v))sel.value=v}
 function refreshOpts(){const all=ST.data[cur],n=$('fNeg').value;opts($('fNeg'),all.map(r=>r[2]),'Todos los negocios');const s=$('fSeg');opts(s,all.filter(r=>!n||r[2]===n).map(r=>r[3]),'Todos los segmentos');opts($('fLin'),all.filter(r=>(!n||r[2]===n)&&(!s.value||r[3]===s.value)).map(r=>r[4]),'Todas las líneas')}
 function filtered(){const q=$('q').value.trim().toLowerCase(),n=$('fNeg').value,s=$('fSeg').value,l=$('fLin').value,m=$('fMar').value,b=$('fBon').checked;
